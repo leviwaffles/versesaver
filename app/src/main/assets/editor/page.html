@@ -1,0 +1,1382 @@
+<!DOCTYPE html>
+<html class="@@HTMLCLASS@@">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>
+@@FONTS@@
+:root { --accent: @@ACCENT@@; --main: @@MAIN@@; --sel: @@ACCENT@@55; --text: @@TEXT@@; --bar: @@BAR@@; --border: @@BORDER@@; --muted: @@MUTED@@; }
+html, body { height: 100%; margin: 0; padding: 0; background: transparent; }
+html.auto, html.auto body { height: auto !important; overflow: hidden; }
+body { font-family: 'Plex', monospace; font-size: 15px; line-height: 1.7; color: var(--text); -webkit-text-size-adjust: 100%; }
+#ed { box-sizing: border-box; min-height: 100%; padding: 16px 16px 76px 16px; outline: none;
+      caret-color: var(--accent); overflow-wrap: anywhere; }
+#ed:empty:before { content: attr(data-placeholder); color: var(--muted); }
+html.auto #ed { min-height: 0; }
+/* Start screen box: an empty last line (left by Enter) adds no space while not typing. */
+html.auto #ed:not(:focus) .vs-trail { display: none; }
+html.notoolbar #ed { padding-bottom: 16px !important; }
+html.notoolbar #bar { display: none !important; }
+::selection { background: var(--sel); }
+#ed ul, #ed ol { margin: 4px 0; padding-left: 28px; }
+#ed blockquote { margin: 0 0 0 24px; padding: 0; border: 0; }
+#ed > * { transition: margin-left 0.12s ease-out; }
+#ed ul ul, #ed ol ol, #ed ul ol, #ed ol ul { padding-left: 24px; }
+#ed h3 { font-size: 17px; font-weight: 700; margin: 12px 0 4px 0; }
+/* The bar above the keyboard. "All tools" (default): every tool in groups, full-size and
+   borderless, scrolling sideways with a fade where more waits. "Smart" (html.smart): only the tools
+   for where the cursor is; Aa swaps in the text styles. Hide keyboard stays pinned on the right. */
+#bar { display: none; position: fixed; left: 0; right: 0; bottom: 0; height: 52px; box-sizing: border-box;
+       background: var(--bar); border-top: 1px solid var(--border); align-items: center;
+       -webkit-user-select: none; user-select: none; }
+body.focused.kb #bar { display: flex; } /* only while typing: focused and the keyboard is up */
+#tools { flex: 1 1 auto; min-width: 0; height: 100%; display: flex; align-items: center; gap: 2px; padding: 0 6px;
+         overflow-x: auto; scrollbar-width: none;
+         -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent); }
+#tools::-webkit-scrollbar { display: none; }
+#tools.atend { -webkit-mask-image: none; }
+#bar button { font-family: 'Plex', monospace; font-size: 17px; flex: none; width: 44px; height: 44px; margin: 0;
+              border: 0; border-radius: 10px; background: transparent; color: var(--text); padding: 0;
+              display: flex; align-items: center; justify-content: center; }
+#bar button.on { background: color-mix(in srgb, var(--main) 16%, transparent); color: var(--main); font-weight: 700; }
+#bar button:disabled { opacity: 0.3; }
+#bar .sep { flex: none; width: 1px; height: 24px; background: var(--border); margin: 0 6px; }
+#bar button.wide, #bar #numBtn { width: auto; padding: 0 10px; font-size: 14px; font-weight: 600; color: var(--main); }
+#doneBtn { flex: none; width: 52px !important; height: 52px !important; border-radius: 0 !important;
+           border-left: 1px solid var(--border) !important; color: var(--main) !important; }
+html:not(.smart) #bar .smartonly { display: none; }
+html.smart #tools { -webkit-mask-image: none; }
+html.smart #tools > * { display: none; }
+html.smart #bar:not(.aa) #tools > [data-s~="base"],
+html.smart #bar.aa #tools > [data-s~="aa"],
+html.smart #bar:not(.aa).list #tools > [data-s~="list"],
+html.smart #bar:not(.aa):not(.list) #tools > [data-s~="nolist"],
+html.smart #bar:not(.aa).inblank #tools > [data-s~="blank"],
+html.smart #bar:not(.aa):not(.inblank) #tools > [data-s~="noblank"] { display: flex; }
+html.smart #bar:not(.aa) #tools > .grow { display: block; flex: 1 1 auto; }
+/* Verse references: a tappable four-pointed star opens the verse text underneath */
+.vstar { color: var(--main); padding: 8px 6px; margin: -8px -2px -8px -3px; display: inline-block; cursor: pointer;
+         -webkit-user-select: none; user-select: none; }
+/* .vexp only animates its height (so the text below glides down); .vexp-in is the visible box */
+.vexp { overflow: hidden; }
+.vexp-in { margin: 4px 0 10px 0; padding: 8px 12px; border-left: 3px solid var(--main); border-radius: 0 8px 8px 0;
+        background: color-mix(in srgb, var(--main) 7%, transparent); font-size: 14px; line-height: 1.6;
+        -webkit-user-select: text; user-select: text; }
+.vexp-head { display: flex; justify-content: space-between; align-items: baseline; color: var(--main);
+             font-size: 13px; font-weight: 700; margin-bottom: 2px; }
+/* Save, Share and the close mark: small text, but each with a 44 px tall tap area (the negative margin keeps the row the same size). */
+.vexp-close, .vexp-share, .vexp-save { display: inline-block; padding: 12px 10px; margin: -12px 0; cursor: pointer; }
+.vexp-close { min-width: 44px; text-align: center; padding-left: 0; padding-right: 0; margin-right: -10px; }
+.vexp-acts { white-space: nowrap; }
+.vexp-read { display: inline-block; padding: 10px 0 4px; color: var(--main); font-family: 'Plex', monospace; font-size: 13px; font-weight: 600; cursor: pointer; }
+.vexp-share, .vexp-save { font-weight: 400; }
+/* Fill-in blanks: an accent underline; the answer in semibold. Empty ones keep about 8 characters of room. */
+.vs-blank { border-bottom: 2px solid var(--main); font-weight: 600; padding: 0 2px; }
+.vs-blank.empty { display: inline-block; min-width: 8ch; }
+/* Review: answers covered by tinted boxes until revealed. */
+body.review .vs-blank:not(.empty) { color: transparent; background: color-mix(in srgb, var(--main) 22%, transparent); border-radius: 3px; cursor: pointer; }
+body.review .vs-blank.shown { color: var(--text); background: none; }
+body.review .vs-blank.wrong { text-decoration: line-through; text-decoration-color: var(--muted); }
+body.review .vs-blank.cur { outline: 2px solid var(--main); outline-offset: 2px; }
+body.review #bar { display: none !important; }
+html:not(.blanks) #bar [data-blank] { display: none !important; }
+/* Scripture reads in Plex Serif; notes and labels stay in Plex Mono. */
+.vexp-text { font-family: 'PlexSerif', serif; font-size: 15px; line-height: 1.65; }
+.vexp-text.muted { color: var(--muted); }
+.vnum { color: var(--main); font-size: 11px; font-weight: 700; line-height: 0; vertical-align: super; padding-right: 3px; }
+.vexp-text .vnum:not(:first-child) { padding-left: 2px; }
+.vexp-copy { display: none !important; } /* credits are listed in Settings instead */
+/* A search result opened from the notes list: marker yellow, readable in light and dark */
+::highlight(find) { background-color: #FFE27A; color: #111111; }
+</style>
+</head>
+<body>
+<div id="ed" contenteditable="true" data-placeholder="@@PLACEHOLDER@@"></div>
+<div id="bar">
+ <div id="tools">
+  <button type="button" id="undoBtn" data-s="base" aria-label="Undo" disabled onmousedown="event.preventDefault()" onclick="undo()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+  <button type="button" id="redoBtn" aria-label="Redo" disabled onmousedown="event.preventDefault()" onclick="redo()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+  <button type="button" id="aaBtn" class="smartonly" data-s="base" aria-label="Text style" onmousedown="event.preventDefault()" onclick="aaOpen(true)" style="width:52px;font-weight:600;font-size:18px">Aa</button>
+  <button type="button" class="smartonly" data-s="aa" aria-label="Back to the other tools" onmousedown="event.preventDefault()" onclick="aaOpen(false)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+  <span class="sep" aria-hidden="true"></span>
+  <button type="button" data-c="bold" data-s="aa" aria-label="Bold" onmousedown="event.preventDefault()" onclick="cmd('bold')"><b>B</b></button>
+  <button type="button" data-c="italic" data-s="aa" aria-label="Italic" onmousedown="event.preventDefault()" onclick="cmd('italic')"><i>I</i></button>
+  <button type="button" data-c="underline" data-s="aa" aria-label="Underline" onmousedown="event.preventDefault()" onclick="cmd('underline')"><u>U</u></button>
+  <button type="button" data-s="aa" aria-label="Heading" onmousedown="event.preventDefault()" onclick="heading()">H</button>
+  <span class="sep" data-s="base" aria-hidden="true"></span>
+  <button type="button" data-c="insertUnorderedList" data-s="nolist" aria-label="Bullets" onmousedown="event.preventDefault()" onclick="cmd('insertUnorderedList')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/><path d="M9 6h11M9 12h11M9 18h11"/></svg></button>
+  <button type="button" data-c="insertOrderedList" data-s="nolist" aria-label="Numbers" onmousedown="event.preventDefault()" onclick="numbered()" style="font-weight:600">1.</button>
+  <button type="button" data-s="list" aria-label="Indent less" onmousedown="event.preventDefault()" onclick="shiftIndent(-1)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18M11 10h10M11 15h10M3 20h18"/><path d="M7 9.5 4 12.5l3 3"/></svg></button>
+  <button type="button" data-s="list" aria-label="Indent more" onmousedown="event.preventDefault()" onclick="shiftIndent(1)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18M11 10h10M11 15h10M3 20h18"/><path d="m4 9.5 3 3-3 3"/></svg></button>
+  <button type="button" id="numBtn" data-s="list" style="display:none" onmousedown="event.preventDefault()" onclick="toggleContinue()"></button>
+  <span class="sep" data-blank aria-hidden="true"></span>
+  <span class="grow" data-s="base" aria-hidden="true"></span>
+  <button type="button" id="blankBtn" data-blank data-s="noblank" aria-label="Insert a blank" onmousedown="event.preventDefault()" onclick="insertBlank()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18h18"/><path d="M7 13.5 9.5 7l2.5 6.5M7.9 11.3h3.2"/></svg></button>
+  <button type="button" class="smartonly wide" data-blank data-s="blank" aria-label="Go to the next blank" onmousedown="event.preventDefault()" onclick="nextBlankHere()">Next</button>
+  <button type="button" data-s="aa" aria-label="Plain text, no formatting" onmousedown="event.preventDefault()" onclick="cmd('removeFormat')">Tx</button>
+ </div>
+ <button type="button" id="doneBtn" aria-label="Hide keyboard" onmousedown="event.preventDefault()" onclick="hideKeyboard()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></button>
+</div>
+<script>
+var ed = document.getElementById('ed');
+ed.innerHTML = @@INITIAL@@;
+var BLANKS = @@BLANKS@@;
+// Read mode: the note can be read, selected and its verses opened, but not typed in.
+var READONLY = @@READONLY@@;
+if (READONLY) { ed.setAttribute('contenteditable', 'false'); }
+function canEdit() { return !READONLY && !document.body.classList.contains('review'); }
+function setReadOnly(on) {
+  READONLY = on;
+  if (on) { ed.blur(); ed.setAttribute('contenteditable', 'false'); }
+  else if (canEdit()) { ed.setAttribute('contenteditable', 'true'); }
+}
+prepBlanks();
+var timer = null;
+// Only real changes are reported (e.g. leaving the editor without typing isn't a change).
+var lastPosted = null;
+function post() {
+  var h = cleanHtml();
+  if (h === lastPosted) { return; }
+  lastPosted = h;
+  if (window.Android) { Android.onChange(h); }
+}
+setTimeout(function () { if (lastPosted === null) { lastPosted = cleanHtml(); } }, 0);
+function schedule() { clearTimeout(timer); timer = setTimeout(post, 250); }
+function tidy() {
+  var h = ed.innerHTML;
+  if (h === '<br>' || h === '<div><br></div>') { ed.innerHTML = ''; }
+}
+ed.addEventListener('input', function () { tidy(); schedule(); });
+ed.addEventListener('focus', function () {
+  document.body.classList.add('focused');
+  if (window.Android) { Android.onFocus(true); }
+});
+ed.addEventListener('blur', function () {
+  clearTimeout(timer); post();
+  document.body.classList.remove('focused');
+  if (window.Android) { Android.onFocus(false); }
+});
+function cmd(c, v) {
+  ed.focus();
+  recordNow();
+  // Making or ending a list leaves the cursor at the start of the line; put it back where it was
+  // (the words don't change, so the same place in the text).
+  var keep = /List$/.test(c) ? saveCaret() : null;
+  document.execCommand(c, false, v === undefined ? null : v);
+  if (keep) { restoreCaret(keep); }
+  schedule(); state(); recordNow();
+}
+function heading() {
+  var cur = (document.queryCommandValue('formatBlock') || '').toLowerCase();
+  cmd('formatBlock', cur === 'h3' ? '<div>' : '<h3>');
+}
+
+// ---- indent: shift whole lines by one small step, without the browser's nested blockquotes ----
+var INDENT_STEP = 24, INDENT_MAX = 8;
+function topBlock(n) {
+  while (n && n.parentNode !== ed) { n = n.parentNode; }
+  return n;
+}
+function isBlock(n) {
+  return n && n.nodeType === 1 && /^(DIV|P|H[1-6]|UL|OL|BLOCKQUOTE|PRE)$/.test(n.tagName);
+}
+function inListItem(n) {
+  while (n && n !== ed) { if (n.nodeName === 'LI') { return true; } n = n.parentNode; }
+  return false;
+}
+function shiftIndent(dir) {
+  ed.focus();
+  var s = window.getSelection();
+  if (!s || s.rangeCount === 0) { return; }
+  var r = s.getRangeAt(0);
+  recordNow();
+  // Inside a bullet / numbered list: nest or un-nest the item (what lists are expected to do).
+  if (inListItem(r.startContainer)) {
+    document.execCommand(dir > 0 ? 'indent' : 'outdent', false, null);
+    schedule(); state(); keepCaretVisibleSoon(); recordNow();
+    return;
+  }
+  // Loose text sitting directly in the editor: give its line a block first.
+  if (!isBlock(topBlock(r.startContainer)) || !isBlock(topBlock(r.endContainer))) {
+    document.execCommand('formatBlock', false, '<div>');
+    r = s.getRangeAt(0);
+  }
+  var first = topBlock(r.startContainer), last = topBlock(r.endContainer);
+  if (!first || !last) { return; }
+  var saved = { sc: r.startContainer, so: r.startOffset, ec: r.endContainer, eo: r.endOffset };
+  for (var el = first; el; el = el.nextSibling) {
+    if (el.nodeType === 1 && !el.classList.contains('vexp')) {
+      if (el.tagName === 'BLOCKQUOTE' && !el.style.marginLeft && dir < 0) {
+        // Old indent from earlier versions: unwrap it.
+        while (el.firstChild) { ed.insertBefore(el.firstChild, el); }
+        var gone = el; el = gone.previousSibling || ed.firstChild; ed.removeChild(gone);
+        if (gone === last) { break; }
+        continue;
+      }
+      var cur = parseInt(el.style.marginLeft, 10) || 0;
+      var next = Math.max(0, Math.min(INDENT_STEP * INDENT_MAX, cur + dir * INDENT_STEP));
+      el.style.marginLeft = next ? next + 'px' : '';
+      if (!el.getAttribute('style')) { el.removeAttribute('style'); }
+    }
+    if (el === last) { break; }
+  }
+  try {
+    var nr = document.createRange();
+    nr.setStart(saved.sc, saved.so); nr.setEnd(saved.ec, saved.eo);
+    s.removeAllRanges(); s.addRange(nr);
+  } catch (e) {}
+  schedule(); state(); recordNow();
+}
+function state() {
+  var names = ['bold', 'italic', 'underline', 'insertUnorderedList', 'insertOrderedList'];
+  for (var i = 0; i < names.length; i++) {
+    var b = document.querySelector('[data-c="' + names[i] + '"]');
+    if (b) { b.classList.toggle('on', document.queryCommandState(names[i])); }
+  }
+}
+document.addEventListener('selectionchange', state);
+
+// ---- numbered lists that carry on: a list marked data-cont starts one past the last number of
+// the numbered list before it at the same level, however much text or bullets sit between ----
+function listContext(ol) { // the list item it's nested in (null at the top level) and its depth
+  var depth = 0, li = null, n = ol.parentNode;
+  while (n && n !== ed) {
+    if (n.nodeName === 'LI' && !li) { li = n; }
+    if (n.nodeName === 'OL' || n.nodeName === 'UL') { depth++; }
+    n = n.parentNode;
+  }
+  return { li: li, depth: depth };
+}
+function previousOl(ol) {
+  var all = ed.querySelectorAll('ol'), me = listContext(ol), prev = null;
+  for (var i = 0; i < all.length && all[i] !== ol; i++) {
+    var c = listContext(all[i]);
+    if (c.depth === me.depth && c.li === me.li) { prev = all[i]; }
+  }
+  return prev;
+}
+function lastNumber(ol) {
+  var count = 0;
+  for (var c = ol.firstElementChild; c; c = c.nextElementSibling) { if (c.nodeName === 'LI') { count++; } }
+  return (parseInt(ol.getAttribute('start'), 10) || 1) + Math.max(count, 1) - 1;
+}
+/** Sets the start of every carried-on list; returns true if any changed. */
+function renumber() {
+  var lists = ed.querySelectorAll('ol[data-cont]'), changed = false;
+  for (var i = 0; i < lists.length; i++) { // in page order, so a chain of carried-on lists adds up
+    var prev = previousOl(lists[i]);
+    var want = prev ? String(lastNumber(prev) + 1) : null;
+    if (lists[i].getAttribute('start') !== want) {
+      if (want) { lists[i].setAttribute('start', want); } else { lists[i].removeAttribute('start'); }
+      changed = true;
+    }
+  }
+  return changed;
+}
+function caretOl() {
+  var s = window.getSelection();
+  var n = s && s.rangeCount ? s.anchorNode : null;
+  while (n && n !== ed) { if (n.nodeName === 'OL') { return n; } if (n.nodeName === 'UL') { return null; } n = n.parentNode; }
+  return null;
+}
+/** The 1. button: a new numbered list carries on from an earlier one by default. */
+function numbered() {
+  var before = caretOl();
+  cmd('insertOrderedList');
+  var ol = caretOl();
+  if (ol && !before && previousOl(ol)) { ol.setAttribute('data-cont', ''); renumber(); schedule(); recordNow(); }
+  numState();
+}
+/** Carry on from the list before, or start again at 1. */
+function toggleContinue() {
+  var ol = caretOl();
+  if (!ol) { return; }
+  recordNow();
+  if (ol.hasAttribute('data-cont')) { ol.removeAttribute('data-cont'); ol.removeAttribute('start'); }
+  else { ol.setAttribute('data-cont', ''); }
+  renumber(); schedule(); recordNow(); numState();
+}
+/** Shows the carry-on button only in a numbered list that has one before it. */
+function numState() {
+  var b = document.getElementById('numBtn');
+  if (!b) { return; }
+  var ol = caretOl(), prev = ol ? previousOl(ol) : null;
+  if (!prev) { b.style.display = 'none'; return; }
+  b.style.display = '';
+  if (ol.hasAttribute('data-cont')) {
+    b.textContent = '↺1'; b.setAttribute('aria-label', 'Start this list again at 1');
+  } else {
+    var from = lastNumber(prev) + 1;
+    b.textContent = '→' + from; b.setAttribute('aria-label', 'Carry on numbering from ' + from);
+  }
+}
+document.addEventListener('selectionchange', numState);
+
+// ---- the bar's two styles ----
+var bar = document.getElementById('bar'), tools = document.getElementById('tools');
+/** "Smart" (true) shows only the tools for where the cursor is; false shows them all. */
+function setBarStyle(smart) {
+  document.documentElement.classList.toggle('smart', !!smart);
+  if (!smart) { bar.classList.remove('aa'); }
+  barContext(); fadeEnd();
+}
+function aaOpen(on) { bar.classList.toggle('aa', on); fadeEnd(); }
+/** In a list, the list tools; in a blank, Next. (Smart style only shows the difference.) */
+function barContext() {
+  var s = window.getSelection();
+  var n = s && s.rangeCount ? s.anchorNode : null;
+  var inEd = !!n && ed.contains(n);
+  bar.classList.toggle('list', inEd && inListItem(n));
+  bar.classList.toggle('inblank', inEd && !!blankOf(n));
+  // Aa looks switched on while bold, italic or underline is.
+  var aa = document.getElementById('aaBtn');
+  if (aa) { aa.classList.toggle('on', ['bold', 'italic', 'underline'].some(function (c) { return document.queryCommandState(c); })); }
+}
+document.addEventListener('selectionchange', barContext);
+function nextBlankHere() {
+  var s = window.getSelection();
+  var b = s && s.rangeCount ? blankOf(s.anchorNode) : null;
+  if (b) { nextBlank(b); }
+}
+function hideKeyboard() {
+  bar.classList.remove('aa');
+  ed.blur();
+  if (window.Android && Android.hideKeyboard) { Android.hideKeyboard(); }
+}
+/** The fade on the right shows only while more tools wait off to the side. */
+function fadeEnd() { tools.classList.toggle('atend', tools.scrollLeft + tools.clientWidth >= tools.scrollWidth - 2); }
+tools.addEventListener('scroll', fadeEnd);
+window.addEventListener('resize', fadeEnd);
+ed.addEventListener('input', function () { if (renumber()) { numState(); } });
+function getHtml() { return cleanHtml(); }
+function setColors(accent, sel, text, bar, border, muted, main) {
+  var s = document.documentElement.style;
+  s.setProperty('--accent', accent); s.setProperty('--sel', sel); s.setProperty('--text', text);
+  s.setProperty('--bar', bar); s.setProperty('--border', border); s.setProperty('--muted', muted);
+  if (main) { s.setProperty('--main', main); }
+}
+
+// ---- where the caret is (in page coordinates of the visible window) ----
+function isFocused() { return document.body.classList.contains('focused'); }
+function caretRect() {
+  var s = window.getSelection();
+  if (!s || s.rangeCount === 0) { return null; }
+  var r = s.getRangeAt(0).cloneRange();
+  r.collapse(false);
+  var rects = r.getClientRects();
+  if (rects.length) { return rects[rects.length - 1]; }
+  // Empty lines have no text rect: measure the line's element instead (not the whole editor).
+  var n = r.startContainer;
+  var el = (n.nodeType === 1) ? (n.childNodes[r.startOffset] || n.childNodes[r.startOffset - 1] || n) : n.parentElement;
+  if (el && el.nodeType !== 1) { el = el.parentElement; }
+  return el ? el.getBoundingClientRect() : null;
+}
+
+// ---- auto-height mode: tell the app how tall the text is, and where the caret is ----
+var AUTO = @@AUTO@@;
+function reportHeight() {
+  if (AUTO && window.Android) { Android.onHeight(Math.ceil(ed.getBoundingClientRect().height)); }
+}
+// Empty lines at the very end of the start screen box take no space while you are not typing in it.
+function markTrailing() {
+  if (!AUTO) { return; }
+  var marked = ed.querySelectorAll(".vs-trail");
+  for (var i = 0; i < marked.length; i++) { marked[i].classList.remove("vs-trail"); }
+  var n = ed.lastElementChild;
+  while (n && n.textContent.trim() === "" && !n.querySelector("img")) { n.classList.add("vs-trail"); n = n.previousElementSibling; }
+}
+// The hidden empty last line comes and goes with focus, so report the new height then too.
+ed.addEventListener("blur", function () { markTrailing(); setTimeout(reportHeight, 0); });
+ed.addEventListener("focus", function () { setTimeout(reportHeight, 0); });
+setTimeout(function () { markTrailing(); reportHeight(); }, 0);
+function reportCaret() {
+  if (!AUTO || !window.Android || !isFocused()) { return; }
+  var rect = caretRect();
+  if (rect) { Android.onCaret(rect.top, rect.bottom + 12); }
+}
+if (window.ResizeObserver) { new ResizeObserver(reportHeight).observe(ed); }
+window.addEventListener('load', reportHeight);
+setTimeout(reportHeight, 60);
+ed.addEventListener('input', function () { setTimeout(function () { reportHeight(); reportCaret(); }, 30); });
+document.addEventListener('selectionchange', reportCaret);
+
+// ---- full-height mode: the page scrolls itself, so keep the typing line above the keyboard and toolbar ----
+function keepCaretVisible() {
+  if (AUTO || !isFocused()) { return; }
+  var rect = caretRect();
+  if (!rect) { return; }
+  // (offsetParent is always null for a fixed element, so check the computed display instead)
+  var bar = document.getElementById('bar');
+  var barHeight = (bar && getComputedStyle(bar).display !== 'none') ? bar.offsetHeight : 0;
+  var viewHeight = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+  var bottomLimit = viewHeight - barHeight - 16;
+  if (rect.bottom > bottomLimit) { shiftBy(rect.bottom - bottomLimit); }
+  else if (rect.top < 8) { window.scrollBy(0, rect.top - 8); }
+}
+function keepCaretVisibleSoon() { setTimeout(keepCaretVisible, 30); }
+ed.addEventListener('input', keepCaretVisibleSoon);
+document.addEventListener('selectionchange', keepCaretVisibleSoon);
+// ---- keep the text still when the editor grows (keyboard closing, fields reappearing) ----
+// If the page is scrolled to its end and the editor then gets taller, the browser has to pull the
+// text down. Reserving room below the text (only as much as the editor could still grow) avoids that.
+// The tallest the editor gets is its starting height plus any fields above it that hide while typing
+// (they come back only after the keyboard has gone, so for a moment the editor is that tall).
+// Once the keyboard is down that room is trimmed back to only what holds your place, and it goes
+// away entirely as you scroll up, so there's no big empty area under the note.
+var extraPad = 0, maxViewHeight = window.innerHeight, collapsible = 0, keyboardUp = false, trimTimer = null;
+function setCollapsible(dp) { collapsible = dp; }
+function applyPad() { ed.style.paddingBottom = extraPad ? (76 + extraPad) + 'px' : ''; }
+function reserve(dy) {
+  if (AUTO) { return; }
+  var tallest = maxViewHeight + collapsible + 8;
+  var need = window.scrollY + Math.max(dy, 0) + tallest - document.documentElement.scrollHeight;
+  if (need > 0) { extraPad += Math.ceil(need); applyPad(); }
+}
+// A note short enough to fit sits at the top: if it got scrolled while the editor was briefly
+// small (fields sliding away), bring the first line back into view, as long as the cursor stays visible.
+function settleTop() {
+  if (AUTO || window.scrollY <= 0) { return; }
+  var contentHeight = document.documentElement.scrollHeight - extraPad;
+  if (contentHeight > window.innerHeight + 1) { return; }
+  var rect = isFocused() ? caretRect() : null;
+  var bar = document.getElementById('bar');
+  var barHeight = (bar && getComputedStyle(bar).display !== 'none') ? bar.offsetHeight : 0;
+  if (rect && rect.bottom + window.scrollY > window.innerHeight - barHeight - 16) { return; }
+  window.scrollTo(0, 0);
+}
+function trim() {
+  settleTop();
+  if (AUTO || keyboardUp || !extraPad) { return; }
+  var contentBottom = document.documentElement.scrollHeight - extraPad;
+  var blank = window.scrollY + window.innerHeight - contentBottom;
+  if (blank > 1) {
+    // Empty space is showing under the note: glide down so the last line sits at the bottom.
+    // The spare room is dropped once that scroll has finished (the next trim, after scrolling stops).
+    window.scrollTo({ top: Math.max(0, contentBottom - window.innerHeight), behavior: 'smooth' });
+    return;
+  }
+  extraPad = 0; applyPad(); // the spare room is all out of sight: drop it
+}
+function trimSoon() { clearTimeout(trimTimer); trimTimer = setTimeout(trim, 400); }
+/** Called by the app when the keyboard opens or closes. */
+function setKeyboard(up) {
+  keyboardUp = up;
+  document.body.classList.toggle('kb', up);
+  if (up) { setTimeout(fadeEnd, 0); } else { document.getElementById('bar').classList.remove('aa'); }
+  if (!up) { clearTimeout(trimTimer); trimTimer = setTimeout(trim, 800); } // after the fields slide back in
+}
+/** Scrolls the page by dy, first making room so the scroll can't be cut short. */
+function shiftBy(dy) { reserve(dy); window.scrollBy(0, dy); if (!keyboardUp) { trimSoon(); } }
+window.addEventListener('scroll', function () {
+  if (keyboardUp) { if (isFocused()) { reserve(0); } } else { trimSoon(); }
+});
+
+// The keyboard opening shrinks the page; re-check as it settles. Growing (keyboard closing) never scrolls.
+var lastViewHeight = window.innerHeight, settleTimer = null;
+window.addEventListener('resize', function () {
+  var h = window.innerHeight;
+  if (h > maxViewHeight) { maxViewHeight = h; }
+  if (h < lastViewHeight) {
+    reserve(0); keepCaretVisibleSoon();
+    // and once more after the keyboard animation has finished
+    clearTimeout(settleTimer); settleTimer = setTimeout(function () { keepCaretVisible(); settleTop(); }, 150);
+  } else if (h > lastViewHeight) {
+    clearTimeout(settleTimer); settleTimer = setTimeout(settleTop, 150);
+  }
+  lastViewHeight = h;
+});
+ed.addEventListener('focus', function () { setTimeout(keepCaretVisible, 350); setTimeout(keepCaretVisible, 700); });
+
+// ---- what gets saved: the note without the verse stars and opened verses ----
+function cleanHtml() {
+  var c = ed.cloneNode(true);
+  var gone = c.querySelectorAll('.vexp, .vstar');
+  for (var i = 0; i < gone.length; i++) { gone[i].parentNode.removeChild(gone[i]); }
+  var refs = c.querySelectorAll('span.vref');
+  for (var j = 0; j < refs.length; j++) { unwrap(refs[j]); }
+  // Blanks are saved as plain spans holding their answer; cursor helpers and display classes go.
+  var bl = c.querySelectorAll('span.vs-blank');
+  for (var q = 0; q < bl.length; q++) {
+    var ans = answerOf(bl[q]);
+    bl[q].className = 'vs-blank'; bl[q].removeAttribute('data-i');
+    bl[q].setAttribute('data-answer', ans); bl[q].textContent = ans;
+  }
+  var zw = document.createTreeWalker(c, NodeFilter.SHOW_TEXT, null), zt, zl = [];
+  while ((zt = zw.nextNode())) { if (zt.data.indexOf('​') >= 0) { zl.push(zt); } }
+  for (var z = 0; z < zl.length; z++) {
+    zl[z].data = zl[z].data.replace(/​/g, '');
+    // an emptied text node goes, except inside a blank (an unfilled blank stays an empty span)
+    if (!zl[z].data && !(zl[z].parentNode.classList && zl[z].parentNode.classList.contains('vs-blank'))) { zl[z].parentNode.removeChild(zl[z]); }
+  }
+  c.normalize();
+  return c.innerHTML;
+}
+function unwrap(el) {
+  var p = el.parentNode;
+  while (el.firstChild) { p.insertBefore(el.firstChild, el); }
+  p.removeChild(el);
+}
+
+// ---- caret as a plain character count, so it survives the page being rebuilt ----
+function isExtra(n) { // stars and opened verses: shown, never part of the text
+  var el = n.nodeType === 1 ? n : n.parentElement;
+  return !!(el && el.closest && el.closest('.vexp, .vstar'));
+}
+function textNodes() {
+  var w = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT, null), out = [], t;
+  while ((t = w.nextNode())) { if (!isExtra(t)) { out.push(t); } }
+  return out;
+}
+function offsetOf(node, off) {
+  var r = document.createRange();
+  try { r.setStart(ed, 0); r.setEnd(node, off); } catch (e) { return 0; }
+  var nodes = textNodes(), n = 0;
+  for (var i = 0; i < nodes.length; i++) {
+    var t = nodes[i];
+    if (t === node) { return n + off; }
+    if (r.comparePoint(t, t.length) === 0) { n += t.length; } else { break; }
+  }
+  return n;
+}
+function pointAt(n) {
+  var nodes = textNodes();
+  for (var i = 0; i < nodes.length; i++) {
+    if (n <= nodes[i].length) { return { node: nodes[i], off: n }; }
+    n -= nodes[i].length;
+  }
+  return { node: ed, off: ed.childNodes.length };
+}
+function saveCaret() {
+  var s = window.getSelection();
+  if (!s || s.rangeCount === 0 || !ed.contains(s.anchorNode)) { return null; }
+  var r = s.getRangeAt(0);
+  return { s: offsetOf(r.startContainer, r.startOffset), e: offsetOf(r.endContainer, r.endOffset) };
+}
+function restoreCaret(c) {
+  if (!c) { return; }
+  var a = pointAt(c.s), b = pointAt(c.e), r = document.createRange();
+  try { r.setStart(a.node, a.off); r.setEnd(b.node, b.off); } catch (e) { return; }
+  var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+}
+
+// ---- undo / redo: our own history, so it covers typing, formatting and indents alike ----
+var hist = [], hidx = -1, histTimer = null, HIST_MAX = 200;
+function recordNow() {
+  clearTimeout(histTimer);
+  var html = cleanHtml();
+  if (hidx >= 0 && hist[hidx].html === html) { hist[hidx].caret = saveCaret() || hist[hidx].caret; return; }
+  hist = hist.slice(0, hidx + 1);
+  hist.push({ html: html, caret: saveCaret() });
+  if (hist.length > HIST_MAX) { hist.shift(); }
+  hidx = hist.length - 1;
+  undoButtons();
+}
+function recordSoon() { clearTimeout(histTimer); histTimer = setTimeout(recordNow, 600); } // groups a burst of typing
+function undoButtons() {
+  var u = document.getElementById('undoBtn'), r = document.getElementById('redoBtn');
+  if (u) { u.disabled = hidx <= 0; }
+  if (r) { r.disabled = hidx >= hist.length - 1; }
+}
+function goTo(i) {
+  hidx = i;
+  ed.innerHTML = hist[i].html;
+  decorate(true);
+  ed.focus();
+  restoreCaret(hist[i].caret);
+  tidy(); schedule(); state(); undoButtons(); keepCaretVisibleSoon(); reportHeight();
+}
+function undo() { recordNow(); if (hidx > 0) { goTo(hidx - 1); } }
+function redo() { recordNow(); if (hidx < hist.length - 1) { goTo(hidx + 1); } }
+ed.addEventListener('input', recordSoon);
+ed.addEventListener('beforeinput', function (e) {
+  if (e.inputType === 'historyUndo') { e.preventDefault(); undo(); }
+  else if (e.inputType === 'historyRedo') { e.preventDefault(); redo(); }
+});
+
+// ---- verse references: "John 3:16", "Phil. 4:6-7", "1 Cor 13:4" get a star that opens the verse ----
+var BOOKS = [
+  ['Genesis', 'Genesis|Gen|Ge|Gn'], ['Exodus', 'Exodus|Exod|Exo|Ex'], ['Leviticus', 'Leviticus|Lev|Lv'],
+  ['Numbers', 'Numbers|Num|Nm|Nu'], ['Deuteronomy', 'Deuteronomy|Deut|Dt'], ['Joshua', 'Joshua|Josh|Jos'],
+  ['Judges', 'Judges|Judg|Jdg'], ['Ruth', 'Ruth|Ru'], ['1 Samuel', 'Samuel|Sam|Sm', 1], ['2 Samuel', '', 2],
+  ['1 Kings', 'Kings|Kgs|Ki', 1], ['2 Kings', '', 2], ['1 Chronicles', 'Chronicles|Chron|Chr|Ch', 1],
+  ['2 Chronicles', '', 2], ['Ezra', 'Ezra|Ezr'], ['Nehemiah', 'Nehemiah|Neh'], ['Esther', 'Esther|Esth|Est'],
+  ['Job', 'Job'], ['Psalms', 'Psalms|Psalm|Pss|Psa|Ps'], ['Proverbs', 'Proverbs|Prov|Prv|Pr'],
+  ['Ecclesiastes', 'Ecclesiastes|Eccles|Eccl|Ecc'], ['Song of Solomon', 'Song of Solomon|Song of Songs|Song|SoS'],
+  ['Isaiah', 'Isaiah|Isa'], ['Jeremiah', 'Jeremiah|Jer'], ['Lamentations', 'Lamentations|Lam'],
+  ['Ezekiel', 'Ezekiel|Ezek|Eze'], ['Daniel', 'Daniel|Dan|Dn'], ['Hosea', 'Hosea|Hos'], ['Joel', 'Joel'],
+  ['Amos', 'Amos'], ['Obadiah', 'Obadiah|Obad|Ob'], ['Jonah', 'Jonah|Jon'], ['Micah', 'Micah|Mic'],
+  ['Nahum', 'Nahum|Nah'], ['Habakkuk', 'Habakkuk|Hab'], ['Zephaniah', 'Zephaniah|Zeph'], ['Haggai', 'Haggai|Hag'],
+  ['Zechariah', 'Zechariah|Zech'], ['Malachi', 'Malachi|Mal'], ['Matthew', 'Matthew|Matt|Mat|Mt'],
+  ['Mark', 'Mark|Mk|Mrk'], ['Luke', 'Luke|Lk'], ['John', 'John|Jn|Jhn', 0, '1 John|2 John|3 John'], ['Acts', 'Acts'],
+  ['Romans', 'Romans|Rom|Rm'], ['1 Corinthians', 'Corinthians|Cor', 1], ['2 Corinthians', '', 2],
+  ['Galatians', 'Galatians|Gal'], ['Ephesians', 'Ephesians|Eph'], ['Philippians', 'Philippians|Phil|Php'],
+  ['Colossians', 'Colossians|Col'], ['1 Thessalonians', 'Thessalonians|Thess|Thes|Th', 1], ['2 Thessalonians', '', 2],
+  ['1 Timothy', 'Timothy|Tim|Ti', 1], ['2 Timothy', '', 2], ['Titus', 'Titus|Tit'], ['Philemon', 'Philemon|Philem|Phm'],
+  ['Hebrews', 'Hebrews|Heb'], ['James', 'James|Jas|Jm'], ['1 Peter', 'Peter|Pet|Pt', 1], ['2 Peter', '', 2],
+  ['1 John', '', 1, 'John|Jn|Jhn'], ['2 John', '', 2, 'John|Jn|Jhn'], ['3 John', '', 3, 'John|Jn|Jhn'],
+  ['Jude', 'Jude'], ['Revelation', 'Revelation|Rev|Rv']
+];
+// alias (lower case) -> { plain: book name, numbered: base name used after "1 ", "2 ", ... }
+var ALIAS = {}, ALL_ALIASES = [];
+(function () {
+  for (var i = 0; i < BOOKS.length; i++) {
+    var b = BOOKS[i], names = b[1] ? b[1].split('|') : [];
+    if (b[2]) { // numbered book: its aliases come after a number ("1 Sam", "2 Cor")
+      var base = b[0].replace(/^\d\s/, '');
+      var al = names.length ? names : (b[3] ? b[3].split('|') : []);
+      for (var k = 0; k < al.length; k++) {
+        var key = al[k].toLowerCase();
+        ALIAS[key] = ALIAS[key] || {};
+        ALIAS[key].numbered = base;
+        ALL_ALIASES.push(al[k]);
+      }
+    } else {
+      for (var j = 0; j < names.length; j++) {
+        var key2 = names[j].toLowerCase();
+        ALIAS[key2] = ALIAS[key2] || {};
+        ALIAS[key2].plain = b[0];
+        ALL_ALIASES.push(names[j]);
+      }
+    }
+  }
+  ALL_ALIASES.sort(function (a, b) { return b.length - a.length; });
+})();
+var REF_RE = new RegExp(
+  '(?<![A-Za-z0-9])(?:([123]|I{1,3})(?:st|nd|rd)?\\s?)?(' + ALL_ALIASES.join('|').replace(/ /g, '\\s') + ')\\.?\\s*' +
+  '(\\d{1,3}):(\\d{1,3})(?:\\s?[-\u2013]\\s?(\\d{1,3})(?::(\\d{1,3}))?)?(?![\\d:A-Za-z])', 'gi');
+var ROMAN = { i: 1, ii: 2, iii: 3 };
+/** The reference in a standard form ("1 Corinthians 13:4-7"), or null when it isn't one. */
+function refFrom(m) {
+  var info = ALIAS[m[2].toLowerCase().replace(/\s+/g, ' ')];
+  if (!info) { return null; }
+  var book;
+  if (m[1]) {
+    if (!info.numbered) { return null; }
+    var num = ROMAN[m[1].toLowerCase()] || parseInt(m[1], 10);
+    book = num + ' ' + info.numbered;
+  } else {
+    if (!info.plain) { return null; }
+    book = info.plain;
+  }
+  var ref = book + ' ' + m[3] + ':' + m[4];
+  if (m[5]) { ref += '-' + m[5] + (m[6] ? ':' + m[6] : ''); }
+  return ref;
+}
+function refInText(text) { // a whole-string match, for checking existing stars
+  REF_RE.lastIndex = 0;
+  var m = REF_RE.exec(text);
+  return m && m.index === 0 && m[0].length === text.length ? refFrom(m) : null;
+}
+
+var composing = false, decoTimer = null;
+var deferredAt = null; // text left alone while being typed in; decorated once the cursor leaves it
+document.addEventListener('selectionchange', function () {
+  if (!deferredAt) { return; }
+  var s = window.getSelection();
+  if (!s || !s.rangeCount || s.anchorNode !== deferredAt) {
+    clearTimeout(decoTimer); decoTimer = setTimeout(function () { decorate(false); }, 250);
+  }
+});
+ed.addEventListener('blur', function () { if (deferredAt) { decorate(true); } });
+ed.addEventListener('compositionstart', function () { composing = true; });
+ed.addEventListener('compositionend', function () { composing = false; decorateSoon(); });
+function decorateSoon() { clearTimeout(decoTimer); decoTimer = setTimeout(function () { decorate(false); }, 900); }
+ed.addEventListener('input', decorateSoon);
+
+/**
+ * Puts a star after every verse reference (and takes stars off text that no longer is one).
+ * The page is only touched when something changed, and never mid-word on the keyboard.
+ */
+function decorate(force) {
+  if (composing && !force) { decorateSoon(); return; }
+  // While typing, the text the cursor is in is left alone: changing it under the keyboard moved the
+  // cursor and broke off the word being typed. Its reference gets a star once the cursor moves on.
+  var here = null;
+  if (!force && isFocused()) {
+    var sel0 = window.getSelection();
+    if (sel0 && sel0.rangeCount && ed.contains(sel0.anchorNode)) { here = sel0.anchorNode; }
+  }
+  function nearHere(el) { return !!here && (el.contains(here) || el.parentNode === here.parentNode); }
+  deferredAt = null;
+  var changes = [];
+  // A star sits right after its reference's span. A star anywhere else (e.g. split off by Enter) goes.
+  var allStars = ed.querySelectorAll('.vstar');
+  for (var k = 0; k < allStars.length; k++) {
+    var prev = allStars[k].previousSibling;
+    if (!(prev && prev.nodeType === 1 && prev.classList.contains('vref'))) {
+      if (nearHere(allStars[k])) { deferredAt = here; } else { changes.push(['star', allStars[k]]); }
+    }
+  }
+  var spans = ed.querySelectorAll('span.vref');
+  for (var i = 0; i < spans.length; i++) {
+    var sp = spans[i], txt = sp.textContent, star = starOf(sp);
+    var after = star ? star.nextSibling : sp.nextSibling, before = sp.previousSibling;
+    var grown = (after && after.nodeType === 3 && /^[\d:\u2013-]/.test(after.data)) ||
+                (before && before.nodeType === 3 && /[A-Za-z0-9]$/.test(before.data));
+    var ref = refInText(txt);
+    if (!ref || grown || !star || sp.querySelector('.vstar')) {
+      if (nearHere(sp)) { deferredAt = here; } else { changes.push(['unwrap', sp]); }
+    }
+    else if (sp.getAttribute('data-ref') !== ref) { sp.setAttribute('data-ref', ref); }
+  }
+  var nodes = textNodes(), found = [];
+  for (var n = 0; n < nodes.length; n++) {
+    var t = nodes[n];
+    if (t.parentElement && t.parentElement.closest('span.vref')) { continue; }
+    if (t.parentElement && t.parentElement.closest('span.vs-blank')) { continue; }
+    REF_RE.lastIndex = 0;
+    var m;
+    while ((m = REF_RE.exec(t.data))) { if (refFrom(m)) { if (t === here) { deferredAt = here; } else { found.push(t); } break; } }
+  }
+  if (!changes.length && !found.length) { return; }
+
+  var caret = saveCaret(), touched = [];
+  for (var u = 0; u < changes.length; u++) {
+    var s2 = changes[u][1];
+    if (!s2.parentNode) { continue; }
+    if (changes[u][0] === 'star') { s2.parentNode.removeChild(s2); continue; }
+    var own = starOf(s2);
+    if (own) { own.parentNode.removeChild(own); }
+    var inner = s2.querySelectorAll('.vstar'); // stars from older versions sat inside the span
+    for (var q = 0; q < inner.length; q++) { inner[q].parentNode.removeChild(inner[q]); }
+    touched.push(s2.parentNode);
+    unwrap(s2);
+  }
+  // Merge text only where a reference was taken apart, never the text being typed in.
+  for (var tn = 0; tn < touched.length; tn++) { if (touched[tn] && ed.contains(touched[tn])) { touched[tn].normalize(); } }
+  nodes = textNodes();
+  for (var x = 0; x < nodes.length; x++) {
+    var node = nodes[x];
+    if (node.parentElement && node.parentElement.closest('span.vref')) { continue; }
+    if (node === here) { continue; }
+    if (node.parentElement && node.parentElement.closest('span.vs-blank')) { continue; }
+    var text = node.data, pieces = [], last = 0, mm;
+    REF_RE.lastIndex = 0;
+    while ((mm = REF_RE.exec(text))) {
+      var r2 = refFrom(mm);
+      if (!r2) { continue; }
+      pieces.push([mm.index, mm.index + mm[0].length, r2]);
+    }
+    if (!pieces.length) { continue; }
+    var frag = document.createDocumentFragment();
+    for (var p = 0; p < pieces.length; p++) {
+      if (pieces[p][0] > last) { frag.appendChild(document.createTextNode(text.slice(last, pieces[p][0]))); }
+      var span = document.createElement('span');
+      span.className = 'vref';
+      span.setAttribute('data-ref', pieces[p][2]);
+      span.appendChild(document.createTextNode(text.slice(pieces[p][0], pieces[p][1])));
+      frag.appendChild(span);
+      frag.appendChild(makeStar()); // after the span, not in it, so the cursor can sit after the star
+      last = pieces[p][1];
+    }
+    if (last < text.length) { frag.appendChild(document.createTextNode(text.slice(last))); }
+    node.parentNode.replaceChild(frag, node);
+  }
+  syncStars();
+  // Put the cursor back only if its text was replaced: setting it again also cuts off the
+  // keyboard's word in progress.
+  var s3 = window.getSelection();
+  var lost = !(s3 && s3.rangeCount && ed.contains(s3.anchorNode));
+  if (!force && isFocused() && lost) { restoreCaret(caret); }
+}
+function makeStar() {
+  var st = document.createElement('span');
+  st.className = 'vstar';
+  st.setAttribute('contenteditable', 'false');
+  st.textContent = '\u2726';
+  return st;
+}
+/** The star belonging to a reference: the element right after its span. */
+function starOf(sp) {
+  var n = sp.nextSibling;
+  return n && n.nodeType === 1 && n.classList.contains('vstar') ? n : null;
+}
+/** The reference a star belongs to: the span right before it. */
+function refOf(star) {
+  var p = star.previousSibling;
+  return p && p.nodeType === 1 && p.classList.contains('vref') ? p : null;
+}
+
+// The cursor never rests between a reference and its star: typing or Enter there would split the
+// star off. When it lands at the end of a reference, it moves to just after the star.
+function caretPastStar() {
+  var s = window.getSelection();
+  if (!s || s.rangeCount === 0 || !s.isCollapsed) { return; }
+  var n = s.anchorNode, o = s.anchorOffset;
+  var el = n && (n.nodeType === 1 ? n : n.parentElement);
+  var sp = el && el.closest ? el.closest('span.vref') : null;
+  if (!sp || !ed.contains(sp)) { return; }
+  var star = starOf(sp);
+  if (!star) { return; }
+  var rest = document.createRange();
+  try { rest.setStart(n, o); rest.setEndAfter(sp); } catch (e) { return; }
+  if (rest.toString().length) { return; } // somewhere inside the reference: leave it
+  var r = document.createRange();
+  r.setStartAfter(star); r.collapse(true);
+  s.removeAllRanges(); s.addRange(r);
+}
+document.addEventListener('selectionchange', function () { if (isFocused() && !composing) { caretPastStar(); } });
+
+// Opened verses sit right under the line that mentions them. Returns the node they go after: the
+// end of that line (its <br>), even when one block holds many lines; or the line's block itself
+// when the reference is on the block's last line.
+function lineOf(el) {
+  var block = el.parentElement;
+  while (block && block !== ed && !/^(DIV|P|H[1-6]|LI|BLOCKQUOTE)$/.test(block.tagName)) { block = block.parentElement; }
+  if (!block) { block = ed; }
+  var b = el;
+  while (b.parentNode !== block) { b = b.parentNode; }
+  while (b.nextSibling && !isLineEnd(b.nextSibling)) { b = b.nextSibling; }
+  var next = b.nextSibling;
+  if (next && next.nodeName === 'BR') {
+    // a <br> with nothing but empty text after it is just the block's last line ending
+    var rest = next.nextSibling;
+    while (rest && rest.nodeType === 3 && !rest.data.trim()) { rest = rest.nextSibling; }
+    if (rest || block === ed) { return next; }
+  } else if (next) {
+    return b; // a block starts right after this line
+  }
+  return block === ed ? b : block;
+}
+function isLineEnd(n) {
+  return n.nodeName === 'BR' || (n.nodeType === 1 && /^(DIV|P|H[1-6]|UL|OL|LI|BLOCKQUOTE)$/.test(n.tagName));
+}
+function openedAfter(line, ref) {
+  for (var n = line.nextSibling; n && n.nodeType === 1 && n.classList.contains('vexp'); n = n.nextSibling) {
+    if (n.getAttribute('data-ref') === ref && !n.classList.contains('closing')) { return n; }
+  }
+  return null;
+}
+function syncStars() { // a filled star, or an outlined one while its verse is open
+  var stars = ed.querySelectorAll('.vstar');
+  for (var i = 0; i < stars.length; i++) {
+    var sp = refOf(stars[i]);
+    if (!sp) { continue; }
+    var open = !!openedAfter(lineOf(sp), sp.getAttribute('data-ref'));
+    stars[i].classList.toggle('open', open);
+    var mark = open ? '✧' : '✦';
+    if (stars[i].textContent !== mark) { stars[i].textContent = mark; }
+  }
+}
+var lookups = {}, lookupId = 0, verseCache = {};
+// Translations the app can look up, and the one new verses open in (set in Settings).
+var TRANSLATIONS = @@TRLIST@@, TRANSLATION = @@TR@@;
+function setTranslation(t, list) { TRANSLATION = t; if (list) { TRANSLATIONS = list; } }
+// ---- smooth open / close / resize: the box's height glides, so the text below moves smoothly ----
+var MOTION = 220;
+/** Animates [box] from height [from] (px) to its natural height, then lets it size itself again. */
+function glide(box, from) {
+  var to = box.scrollHeight;
+  clearTimeout(box._glide);
+  if (Math.abs(to - from) < 1) { box.style.height = ''; box.style.opacity = ''; return; }
+  box.style.transition = 'none';
+  box.style.height = from + 'px';
+  if (from === 0) { box.style.opacity = '0'; }
+  void box.offsetHeight; // apply the start height before animating
+  box.style.transition = 'height ' + MOTION + 'ms ease, opacity ' + MOTION + 'ms ease';
+  box.style.height = to + 'px';
+  box.style.opacity = '1';
+  box._glide = setTimeout(function () {
+    box.style.transition = ''; box.style.height = ''; box.style.opacity = '';
+    reportHeight();
+  }, MOTION + 40);
+}
+/** Runs [change] on an opened verse and glides it to its new height (text loaded, translation switched). */
+function resizeBox(box, change) {
+  var from = box.getBoundingClientRect().height;
+  change();
+  if (box.isConnected && !box.classList.contains('closing')) { glide(box, from); }
+}
+/** Slides an opened verse shut, then removes it. */
+function closeBox(box) {
+  if (box.classList.contains('closing')) { return; }
+  box.classList.add('closing');
+  clearTimeout(box._glide);
+  box.style.transition = 'none';
+  box.style.height = box.getBoundingClientRect().height + 'px';
+  void box.offsetHeight;
+  box.style.transition = 'height ' + MOTION + 'ms ease, opacity ' + MOTION + 'ms ease';
+  box.style.height = '0px';
+  box.style.opacity = '0';
+  syncStars();
+  setTimeout(function () {
+    if (box.parentNode) { box.parentNode.removeChild(box); }
+    syncStars(); reportHeight();
+  }, MOTION + 40);
+}
+
+function toggleVerse(star) {
+  var sp = refOf(star);
+  if (!sp) { return; }
+  var ref = sp.getAttribute('data-ref'), line = lineOf(sp);
+  var open = openedAfter(line, ref);
+  if (open) { closeBox(open); return; }
+  var box = document.createElement('div');
+  box.className = 'vexp';
+  box.setAttribute('contenteditable', 'false');
+  box.setAttribute('data-ref', ref);
+  box.setAttribute('data-tr', TRANSLATION);
+  var inner = document.createElement('div');
+  inner.className = 'vexp-in';
+  box.appendChild(inner);
+  var head = document.createElement('div');
+  head.className = 'vexp-head';
+  var title = document.createElement('span');
+  title.className = 'vexp-title';
+  var close = document.createElement('span');
+  close.className = 'vexp-close';
+  close.textContent = '\u2715';
+  var share = document.createElement('span');
+  share.className = 'vexp-share';
+  share.textContent = 'Share';
+  var save = document.createElement('span');
+  save.className = 'vexp-save';
+  save.textContent = 'Save';
+  var acts = document.createElement('span');
+  acts.className = 'vexp-acts';
+  acts.appendChild(save); acts.appendChild(share); acts.appendChild(close);
+  head.appendChild(title); head.appendChild(acts);
+  var body = document.createElement('div');
+  body.className = 'vexp-text muted';
+  body.textContent = 'Loading\u2026';
+  var copy = document.createElement('div');
+  copy.className = 'vexp-copy';
+  copy.style.display = 'none';
+  var read = document.createElement('div');
+  read.className = 'vexp-read';
+  read.textContent = 'Read chapter';
+  inner.appendChild(head); inner.appendChild(body); inner.appendChild(copy); inner.appendChild(read);
+  markTranslation(box);
+  // after this line and any verses already open under it, starting closed, then gliding open
+  var at = line;
+  while (at.nextSibling && at.nextSibling.nodeType === 1 && at.nextSibling.classList.contains('vexp')) { at = at.nextSibling; }
+  box.style.height = '0px';
+  at.parentNode.insertBefore(box, at.nextSibling);
+  syncStars();
+  fill(box, ref);
+  glide(box, 0);
+  showBox(box);
+}
+/**
+ * Scrolls an opened verse into view (it can land under the keyboard or the toolbar).
+ * In the start screen's box the screen scrolls, not the page, so it asks the app to.
+ */
+function showBox(box) {
+  setTimeout(function () { // after the box (and the app's view of the page) has grown
+    var r = box.getBoundingClientRect();
+    var bottom = Math.min(r.bottom, r.top + 260) + 12; // at least the start of a long passage
+    if (AUTO) { if (window.Android) { Android.onCaret(r.top - 8, bottom); } return; }
+    var bar = document.getElementById('bar');
+    var barHeight = (bar && getComputedStyle(bar).display !== 'none') ? bar.offsetHeight : 0;
+    var limit = window.innerHeight - barHeight - 8;
+    if (bottom > limit) { reserve(bottom - limit); window.scrollBy({ top: bottom - limit, behavior: 'smooth' }); }
+  }, MOTION + 60); // once it has finished gliding open
+}
+/** Shows which translation an opened verse is in (the one picked in Settings). */
+function markTranslation(box) {
+  box.querySelector('.vexp-title').textContent = box.getAttribute('data-ref') + ' (' + box.getAttribute('data-tr') + ')';
+}
+/** Puts verse text in an opened verse, with the copyright line licensed translations need. */
+function showText(box, p) {
+  var body = box.querySelector('.vexp-text');
+  body.textContent = '';
+  body.setAttribute('data-plain', p.text); // what Share sends (no verse numbers)
+  if (p.verses && p.verses.length) {
+    // each verse with its number in front: small, raised, in the accent color
+    for (var i = 0; i < p.verses.length; i++) {
+      var n = document.createElement('sup');
+      n.className = 'vnum';
+      n.textContent = p.verses[i][0];
+      body.appendChild(n);
+      body.appendChild(document.createTextNode(p.verses[i][1] + (i + 1 < p.verses.length ? ' ' : '')));
+    }
+  } else {
+    body.textContent = p.text;
+  }
+  body.classList.remove('muted', 'retry');
+  var copy = box.querySelector('.vexp-copy');
+  copy.textContent = p.copyright || '';
+  copy.style.display = p.copyright ? '' : 'none';
+}
+function fill(box, ref) {
+  var tr = box.getAttribute('data-tr') || TRANSLATION;
+  var key = ref + '|' + tr;
+  box.querySelector('.vexp-copy').style.display = 'none';
+  if (verseCache[key]) { showText(box, verseCache[key]); reportHeight(); return; }
+  if (!window.Android) { return; }
+  var id = ++lookupId;
+  lookups[id] = { box: box, ref: ref, tr: tr };
+  Android.lookupVerse(id, ref, tr);
+}
+/** Called by the app with the verse text ('' when it couldn't be loaded) and any copyright line. */
+function verseResult(id, text, copyright, verses) {
+  var l = lookups[id];
+  delete lookups[id];
+  if (!l) { return; }
+  if (l.box.getAttribute('data-tr') !== l.tr) { return; } // switched translation while this was loading
+  var body = l.box.querySelector('.vexp-text');
+  resizeBox(l.box, function () {
+    if (text) {
+      var p = { text: text, copyright: copyright, verses: verses || [] };
+      verseCache[l.ref + '|' + l.tr] = p;
+      showText(l.box, p);
+    } else {
+      body.textContent = 'Couldn\u2019t load this verse. Check your internet, then tap here to try again.';
+      body.classList.add('muted', 'retry');
+    }
+  });
+  reportHeight();
+  if (l.box.isConnected) { showBox(l.box); } // it just got taller
+}
+/**
+ * After typing (e.g. Enter at the end of a reference's line), puts each opened verse back right
+ * under its reference's line, so a new line starts below the verse instead of splitting them.
+ * A verse whose reference was deleted slides shut.
+ */
+function keepBoxesWithRefs() {
+  var boxes = ed.querySelectorAll('.vexp');
+  for (var i = 0; i < boxes.length; i++) {
+    var box = boxes[i];
+    if (box.classList.contains('closing')) { continue; }
+    var ref = box.getAttribute('data-ref');
+    var spans = ed.querySelectorAll('span.vref'), sp = null;
+    for (var j = 0; j < spans.length; j++) { // the nearest reference with this text above the verse
+      if (spans[j].getAttribute('data-ref') !== ref) { continue; }
+      if (box.compareDocumentPosition(spans[j]) & Node.DOCUMENT_POSITION_PRECEDING) { sp = spans[j]; } else if (!sp) { sp = spans[j]; break; }
+    }
+    if (!sp) { closeBox(box); continue; }
+    var line = lineOf(sp), n = line.nextSibling, ok = false;
+    for (; n && n.nodeType === 1 && n.classList.contains('vexp'); n = n.nextSibling) { if (n === box) { ok = true; break; } }
+    if (ok) { continue; }
+    var at = line;
+    while (at.nextSibling && at.nextSibling.nodeType === 1 && at.nextSibling.classList.contains('vexp')) { at = at.nextSibling; }
+    at.parentNode.insertBefore(box, at.nextSibling);
+  }
+  syncStars();
+}
+var keepTimer = null;
+function keepSoon() {
+  clearTimeout(keepTimer);
+  keepTimer = setTimeout(function () { if (composing) { keepSoon(); } else { keepBoxesWithRefs(); } }, 40);
+}
+ed.addEventListener('input', function () { if (ed.querySelector('.vexp')) { keepSoon(); } });
+ed.addEventListener('compositionend', function () { if (ed.querySelector('.vexp')) { keepSoon(); } });
+
+// Taps on a star, a close mark or a retry line act right away without moving the cursor or opening the keyboard.
+function verseTap(e) {
+  var t = e.target.nodeType === 1 ? e.target : e.target.parentElement;
+  if (!t || !t.closest) { return false; }
+  var star = t.closest('.vstar');
+  if (star) { toggleVerse(star); return true; }
+  var sh = t.closest('.vexp-share');
+  if (sh) {
+    var sb = sh.closest('.vexp'), tx = sb.querySelector('.vexp-text');
+    if (window.Android && tx && !tx.classList.contains('muted')) {
+      Android.shareVerse(sb.getAttribute('data-ref'), tx.getAttribute('data-plain') || tx.textContent, sb.getAttribute('data-tr') || '');
+    }
+    return true;
+  }
+  var sv = t.closest('.vexp-save');
+  if (sv) {
+    var vb = sv.closest('.vexp'), vt = vb.querySelector('.vexp-text');
+    if (window.Android && vt && !vt.classList.contains('muted')) {
+      Android.saveVerse(vb.getAttribute('data-ref'), vt.getAttribute('data-plain') || vt.textContent, vb.getAttribute('data-tr') || '');
+    }
+    return true;
+  }
+  var rd = t.closest('.vexp-read');
+  if (rd) {
+    if (window.Android) { Android.readChapter(rd.closest('.vexp').getAttribute('data-ref')); }
+    return true;
+  }
+  var close = t.closest('.vexp-close');
+  if (close) {
+    closeBox(close.closest('.vexp'));
+    return true;
+  }
+  var retry = t.closest('.vexp-text.retry');
+  if (retry) {
+    var bx = retry.closest('.vexp');
+    resizeBox(bx, function () {
+      retry.classList.remove('retry'); retry.textContent = 'Loading\u2026';
+      fill(bx, bx.getAttribute('data-ref'));
+    });
+    return true;
+  }
+  return false;
+}
+var touchedStar = false, touchMoved = false, lockTimer = null, touchX = 0, touchY = 0;
+function onVerseBit(e) {
+  var t = e.target.nodeType === 1 ? e.target : e.target.parentElement;
+  return !!(t && t.closest && t.closest('.vstar, .vexp'));
+}
+// While the keyboard is down, a touch on a star or an opened verse must not wake the editor up:
+// the editor stops being editable for the length of the touch, so the tap can't focus it.
+function lockEditing() {
+  clearTimeout(lockTimer);
+  ed.setAttribute('contenteditable', 'false');
+}
+function unlockEditingSoon() {
+  clearTimeout(lockTimer);
+  lockTimer = setTimeout(function () { if (canEdit()) { ed.setAttribute('contenteditable', 'true'); } }, 400);
+}
+// (Closing the keyboard leaves the editor focused, so this goes by the keyboard, not by focus.)
+ed.addEventListener('touchstart', function (e) {
+  touchMoved = false; touchedStar = false;
+  if (e.touches && e.touches[0]) { touchX = e.touches[0].clientX; touchY = e.touches[0].clientY; }
+  if (keyboardUp || !onVerseBit(e)) { return; }
+  lockEditing(); // also takes focus off the editor, so the keyboard can't come back
+  var t = e.target.nodeType === 1 ? e.target : e.target.parentElement;
+  // a star or close mark: cancel the whole tap, so nothing can focus (touchend still opens/closes it)
+  if (t.closest('.vstar, .vexp-close, .vexp-share, .vexp-save, .vexp-read, .vexp-text.retry')) { e.preventDefault(); }
+}, { passive: false });
+// a scroll, not a tap: the finger moved more than a little (a tap's own wobble doesn't count)
+ed.addEventListener('touchmove', function (e) {
+  var p = e.touches && e.touches[0];
+  if (p && (Math.abs(p.clientX - touchX) > 10 || Math.abs(p.clientY - touchY) > 10)) { touchMoved = true; }
+}, { passive: true });
+ed.addEventListener('touchend', function (e) {
+  if (ed.getAttribute('contenteditable') === 'false') { unlockEditingSoon(); }
+  if (touchMoved) { return; } // a scroll that ended on a star, not a tap
+  if (verseTap(e)) { e.preventDefault(); touchedStar = true; }
+}, { passive: false });
+ed.addEventListener('touchcancel', function () {
+  if (ed.getAttribute('contenteditable') === 'false') { unlockEditingSoon(); }
+}, { passive: true });
+ed.addEventListener('mousedown', function (e) {
+  var t = e.target.nodeType === 1 ? e.target : e.target.parentElement;
+  if (t && t.closest && t.closest('.vstar, .vexp-close, .vexp-share, .vexp-save, .vexp-read, .vexp-text.retry')) { e.preventDefault(); }
+});
+ed.addEventListener('click', function (e) {
+  if (touchedStar) { touchedStar = false; e.preventDefault(); return; }
+  if (verseTap(e)) { e.preventDefault(); }
+});
+
+// ---- fill-in blanks: <span class="vs-blank" data-answer="...">answer</span> ----
+// An empty blank holds a zero-width space so the cursor can sit inside it, and every blank is
+// followed by one so there is a spot just after it. Those, and the display-only classes, are taken
+// out again when the note is saved (cleanHtml); the span and its answer are kept.
+function blankOf(n) {
+  var el = n && (n.nodeType === 1 ? n : n.parentElement);
+  var b = el && el.closest ? el.closest('span.vs-blank') : null;
+  return b && ed.contains(b) ? b : null;
+}
+function allBlanks() { return ed.querySelectorAll('span.vs-blank'); }
+function answerOf(b) { return b.textContent.replace(/​/g, '').replace(/ /g, ' ').replace(/\s+/g, ' ').trim(); }
+function makeBlank(answer) {
+  var s = document.createElement('span');
+  s.className = 'vs-blank';
+  s.setAttribute('data-answer', answer);
+  s.textContent = answer || '​';
+  return s;
+}
+function ensureAfter(b) {
+  var n = b.nextSibling;
+  if (!(n && n.nodeType === 3 && n.data.charAt(0) === '​')) { b.parentNode.insertBefore(document.createTextNode('​'), n); }
+}
+function syncBlanks() {
+  var bs = allBlanks();
+  for (var i = 0; i < bs.length; i++) {
+    var b = bs[i], a = answerOf(b);
+    if (!b.firstChild) { b.appendChild(document.createTextNode('​')); }
+    if (b.getAttribute('data-answer') !== a) { b.setAttribute('data-answer', a); }
+    b.classList.toggle('empty', !a);
+    ensureAfter(b);
+  }
+}
+/** Older notes and scans: any run of 3 or more underscores becomes an empty blank. */
+function prepBlanks() {
+  if (BLANKS) {
+    var w = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT, null), list = [], t;
+    while ((t = w.nextNode())) { if (/_{3,}/.test(t.data) && !blankOf(t)) { list.push(t); } }
+    for (var k = 0; k < list.length; k++) {
+      var parts = list[k].data.split(/(_{3,})/), frag = document.createDocumentFragment();
+      for (var p = 0; p < parts.length; p++) {
+        if (/^_{3,}$/.test(parts[p])) { frag.appendChild(makeBlank('')); } else if (parts[p]) { frag.appendChild(document.createTextNode(parts[p])); }
+      }
+      list[k].parentNode.replaceChild(frag, list[k]);
+    }
+  }
+  syncBlanks();
+}
+function placeIn(b) {
+  var t = b.lastChild;
+  if (!t || t.nodeType !== 3) { t = document.createTextNode('​'); b.appendChild(t); }
+  var r = document.createRange(); r.setStart(t, t.data.length); r.collapse(true);
+  var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+  keepCaretVisibleSoon();
+}
+function placeAfter(b) {
+  ensureAfter(b);
+  var t = b.nextSibling, r = document.createRange();
+  r.setStart(t, 1); r.collapse(true);
+  var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+}
+/** Enter or Tab in a blank: on to the next blank (or just past this one if it's the last). */
+function nextBlank(b) {
+  var bs = Array.prototype.slice.call(allBlanks()), i = bs.indexOf(b);
+  if (i >= 0 && i + 1 < bs.length) { placeIn(bs[i + 1]); } else { placeAfter(b); }
+}
+/** Toolbar button: the selected text becomes a blank's answer, or an empty blank goes in at the cursor. */
+function insertBlank() {
+  ed.focus();
+  var s = window.getSelection();
+  if (!s || s.rangeCount === 0) { return; }
+  var r = s.getRangeAt(0);
+  if (blankOf(r.startContainer) || blankOf(r.endContainer)) { return; }
+  recordNow();
+  var text = r.collapsed ? '' : r.toString().replace(/\s+/g, ' ').trim();
+  if (!r.collapsed) { r.deleteContents(); }
+  var b = makeBlank(text);
+  r.insertNode(b);
+  syncBlanks();
+  if (text) { placeAfter(b); } else { placeIn(b); }
+  schedule(); recordNow();
+}
+ed.addEventListener('beforeinput', function (e) {
+  if (document.body.classList.contains('review')) { e.preventDefault(); return; }
+  var s = window.getSelection();
+  if (!s || s.rangeCount === 0) { return; }
+  var tr = e.getTargetRanges ? e.getTargetRanges()[0] : null;
+  var b = blankOf(s.anchorNode) || (tr ? blankOf(tr.startContainer) : null);
+  if (!b) { return; }
+  var t = e.inputType;
+  if (t === 'insertParagraph' || t === 'insertLineBreak') { e.preventDefault(); nextBlank(b); return; }
+  if (t.indexOf('delete') === 0) {
+    var a = answerOf(b);
+    if (!a) { e.preventDefault(); return; } // an empty blank isn't deleted by Backspace
+    // Deleting the last letters would make the browser drop the whole span: keep it, just emptied.
+    var rest = null;
+    if (s.isCollapsed && t === 'deleteContentBackward' && a.length === 1) { rest = ''; }
+    if (s.isCollapsed && t === 'deleteWordBackward' && blankOf(s.anchorNode) === b) { rest = a.replace(/\S+\s*$/, ''); }
+    if (!s.isCollapsed && s.toString().replace(/​/g, '').trim() === a) { rest = ''; }
+    if (rest !== null) {
+      e.preventDefault();
+      recordNow();
+      b.textContent = rest || '​';
+      syncBlanks(); placeIn(b); schedule(); recordNow();
+    }
+  }
+});
+ed.addEventListener('keydown', function (e) {
+  if (e.key !== 'Tab' && e.key !== 'Enter') { return; }
+  var s = window.getSelection(), b = s && s.rangeCount ? blankOf(s.anchorNode) : null;
+  if (b) { e.preventDefault(); nextBlank(b); }
+});
+ed.addEventListener('input', function () { syncBlanks(); });
+// Tapping a blank puts the cursor inside it (the browser can land it just outside).
+document.addEventListener('click', function (e) {
+  var t = e.target && (e.target.nodeType === 1 ? e.target : e.target.parentElement);
+  var b = t && t.closest ? t.closest('span.vs-blank') : null;
+  if (!b) { return; }
+  if (document.body.classList.contains('review')) {
+    var i = parseInt(b.getAttribute('data-i'), 10);
+    if (!isNaN(i) && window.Android) { Android.onReviewTap(i); }
+    return;
+  }
+  if (READONLY) { return; }
+  setTimeout(function () {
+    var s = window.getSelection();
+    if (!s || s.rangeCount === 0 || blankOf(s.anchorNode) !== b) { placeIn(b); }
+  }, 0);
+}, true);
+
+// ---- review mode: answers covered, tap to reveal or type a guess (driven by the app) ----
+var reviewList = [];
+function setReview(on) {
+  document.body.classList.toggle('review', on);
+  var bs = allBlanks();
+  for (var i = 0; i < bs.length; i++) { bs[i].classList.remove('shown', 'right', 'wrong', 'cur'); bs[i].removeAttribute('data-i'); }
+  if (on) {
+    clearFind();
+    ed.blur();
+    ed.setAttribute('contenteditable', 'false');
+    reviewList = Array.prototype.filter.call(bs, function (b) { return !!answerOf(b); });
+    for (var k = 0; k < reviewList.length; k++) { reviewList[k].setAttribute('data-i', k); }
+    return JSON.stringify(reviewList.map(answerOf));
+  }
+  reviewList = [];
+  if (canEdit()) { ed.setAttribute('contenteditable', 'true'); }
+  return '[]';
+}
+function reviewFocus(i) {
+  for (var k = 0; k < reviewList.length; k++) { reviewList[k].classList.toggle('cur', k === i); }
+  var b = reviewList[i];
+  if (!b) { return; }
+  var r = b.getBoundingClientRect();
+  if (AUTO) { if (window.Android) { Android.onCaret(r.top - 40, r.bottom + 40); } return; }
+  if (r.top < 60 || r.bottom > window.innerHeight * 0.55) {
+    window.scrollTo({ top: Math.max(0, window.scrollY + r.top - window.innerHeight * 0.3), behavior: 'smooth' });
+  }
+}
+function reviewMark(i, right) { var b = reviewList[i]; if (b) { b.classList.add('shown', right ? 'right' : 'wrong'); } }
+function reviewCover(i) { var b = reviewList[i]; if (b) { b.classList.remove('shown', 'right', 'wrong'); } }
+
+// ---- find: show one search match (opened from the notes search) ----
+// The text is laid out like the app's search sees it: one line per block, <br> = new line, so
+// "match number N" means the same place on both sides.
+var BLOCK_TAGS = /^(DIV|P|H[1-6]|UL|OL|LI|BLOCKQUOTE|PRE)$/;
+function flatText() {
+  var flat = '', segs = [];
+  function lineBreak() { if (flat.length && flat.charAt(flat.length - 1) !== '\n') { flat += '\n'; } }
+  function walk(n) {
+    if (n.nodeType === 3) {
+      segs.push({ node: n, start: flat.length });
+      flat += n.data.replace(/ /g, ' ');
+      return;
+    }
+    if (n.nodeType !== 1 || isExtra(n)) { return; }
+    if (n.nodeName === 'BR') { flat += '\n'; return; }
+    var block = BLOCK_TAGS.test(n.nodeName);
+    if (block) { lineBreak(); }
+    for (var c = n.firstChild; c; c = c.nextSibling) { walk(c); }
+    if (block) { lineBreak(); }
+  }
+  for (var c = ed.firstChild; c; c = c.nextSibling) { walk(c); }
+  return { text: flat, segs: segs };
+}
+function pointIn(segs, i) {
+  for (var k = segs.length - 1; k >= 0; k--) {
+    if (segs[k].start <= i) { return { node: segs[k].node, off: Math.min(i - segs[k].start, segs[k].node.length) }; }
+  }
+  return null;
+}
+function findMatch(q, hit) {
+  var f = flatText();
+  // Search the text without the zero-width spaces blanks use, then map positions back.
+  var map = [], plain = '';
+  for (var mi = 0; mi < f.text.length; mi++) { if (f.text.charAt(mi) !== '​') { map.push(mi); plain += f.text.charAt(mi); } }
+  map.push(f.text.length);
+  var lower = plain.toLowerCase(), ql = q.toLowerCase(), at = -1, from = 0, n = 0, first = -1;
+  if (!ql) { return; }
+  while (true) {
+    var i = lower.indexOf(ql, from);
+    if (i < 0) { break; }
+    if (first < 0) { first = i; }
+    if (n === hit) { at = i; break; }
+    n++; from = i + ql.length;
+  }
+  if (at < 0) { at = first; }
+  if (at < 0) { return; }
+  var a = pointIn(f.segs, map[at]), b = pointIn(f.segs, map[at + ql.length - 1] + 1);
+  if (!a || !b) { return; }
+  var r = document.createRange();
+  try { r.setStart(a.node, a.off); r.setEnd(b.node, b.off); } catch (e) { return; }
+  if (window.CSS && CSS.highlights && window.Highlight) { CSS.highlights.set('find', new Highlight(r)); }
+  // Bring it to about a third of the way down, once the fonts have settled the layout.
+  function go() {
+    var rect = r.getBoundingClientRect();
+    if (AUTO) { if (window.Android) { Android.onCaret(rect.top, rect.bottom + 12); } return; }
+    window.scrollTo(0, Math.max(0, window.scrollY + rect.top - window.innerHeight * 0.3));
+  }
+  if (document.fonts && document.fonts.ready) { document.fonts.ready.then(function () { setTimeout(go, 30); }); } else { setTimeout(go, 60); }
+}
+function clearFind() { if (window.CSS && CSS.highlights) { CSS.highlights.delete('find'); } }
+ed.addEventListener('input', clearFind);
+ed.addEventListener('focus', function () { setTimeout(clearFind, 1500); });
+
+decorate(true);
+recordNow();
+</script>
+</body>
+</html>

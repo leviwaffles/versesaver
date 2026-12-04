@@ -1,0 +1,7 @@
+{
+  // Verse Saver's update server: only static files, no code. release.sh fills public/app/ with
+  // latest.json and the APK in pieces (Cloudflare serves files of up to 25 MB), then deploys.
+  "name": "versesaver-updates",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "./public" }
+}

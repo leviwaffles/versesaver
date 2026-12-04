@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Verse Saver</string>
+    <string name="widget_name">Verse for today</string>
+    <string name="widget_description">A saved verse, new each day, in one of your setups</string>
+</resources>

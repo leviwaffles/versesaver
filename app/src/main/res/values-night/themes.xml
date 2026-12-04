@@ -1,0 +1,7 @@
+<resources>
+    <!-- Dark appearance (follows the phone): a warm near-black window so launch never flashes cream. -->
+    <style name="Theme.VerseSaver" parent="android:Theme.Material.NoActionBar">
+        <item name="android:fontFamily">@font/ibm_plex_mono</item>
+        <item name="android:windowBackground">@color/app_background_dark</item>
+    </style>
+</resources>

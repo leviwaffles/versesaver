@@ -1,0 +1,17 @@
+*.iml
+.gradle
+/local.properties
+/.idea
+/build
+/app/build
+.DS_Store
+
+# Built apps and update pieces (the update server and Drive hold these, not the repository)
+*.apk
+*.idsig
+/updates/public/app/*.part*
+/updates/.wrangler
+.wrangler
+# Local tool settings
+/.claude
+local.properties

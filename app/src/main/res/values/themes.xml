@@ -1,0 +1,7 @@
+<resources>
+    <!-- Sets IBM Plex Mono as the default font for anything outside Compose (windows, system dialogs, etc.) -->
+    <style name="Theme.VerseSaver" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">@font/ibm_plex_mono</item>
+        <item name="android:windowBackground">@color/app_background</item>
+    </style>
+</resources>

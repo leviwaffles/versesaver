@@ -1,0 +1,13 @@
+{
+  "versionCode": 30,
+  "versionName": "2.28",
+  "parts": [
+    "/app/VerseSaver-2.28.apk.part00",
+    "/app/VerseSaver-2.28.apk.part01",
+    "/app/VerseSaver-2.28.apk.part02"
+  ],
+  "sha256": "746466fc67caa4b6eb85751f6d5e9424c859314129bd15fd522ddc14590e95fc",
+  "size": 57977888,
+  "notes": "The Spiral Dial replaces the Fibonacci buttons in Layout",
+  "releasedAt": 1796066745148
+}

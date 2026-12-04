@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notification icon: a plain white open book with a small cross, after the app icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- left page -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M11,6.2C9.4,5 7,4.5 3.5,4.5L2.5,4.5L2.5,18.5L3.5,18.5C6.8,18.5 9.2,19 11,20.2Z" />
+    <!-- right page with a cross cut out -->
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+        android:pathData="M13,6.2C14.6,5 17,4.5 20.5,4.5L21.5,4.5L21.5,18.5L20.5,18.5C17.2,18.5 14.8,19 13,20.2Z
+                          M16.4,8L16.4,9.4L15,9.4L15,10.6L16.4,10.6L16.4,14L17.6,14L17.6,10.6L19,10.6L19,9.4L17.6,9.4L17.6,8Z" />
+</vector>
