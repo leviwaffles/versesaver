@@ -14,7 +14,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SermonNoteCategory::class, PrayerCategory::class, Prayer::class,
         MemoryProgress::class, PrayerLog::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -135,10 +135,24 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Version 6 -> 7: verses can be put in any order. Only adds a `position` column, filled so each
+         * folder keeps the order it showed before (newest first); no verse is changed otherwise.
+         */
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `verses` ADD COLUMN `position` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    "UPDATE `verses` SET `position` = (SELECT COUNT(*) FROM `verses` AS o WHERE o.`folderId` = `verses`.`folderId` " +
+                        "AND (o.`createdAt` > `verses`.`createdAt` OR (o.`createdAt` = `verses`.`createdAt` AND o.`id` > `verses`.`id`)))"
+                )
+            }
+        }
+
         fun get(context: Context): AppDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(
                 context.applicationContext, AppDatabase::class.java, "verse_saver.db"
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build().also { instance = it }
         }
     }
 }

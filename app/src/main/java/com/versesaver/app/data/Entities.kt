@@ -35,7 +35,9 @@ data class Verse(
     val note: String = "",          // optional personal note
     val translation: String = "",   // optional label, e.g. "NIV"
     val createdAt: Long = System.currentTimeMillis(),
-    @ColumnInfo(defaultValue = "0") val pinned: Boolean = false
+    @ColumnInfo(defaultValue = "0") val pinned: Boolean = false,
+    /** Its place in the folder, set by dragging (lowest first). New verses go to the top. */
+    @ColumnInfo(defaultValue = "0") val position: Int = 0
 )
 
 /** Query result used by the home screen: a folder plus how many verses it holds. */

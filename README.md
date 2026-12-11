@@ -6,6 +6,11 @@ Kotlin + Jetpack Compose + Room. Landing page -> Sermon Notes / Saved Verses / P
 Unzip, then Android Studio -> File > Open -> pick the folder that contains settings.gradle.kts.
 Let Gradle sync (it downloads ML Kit), then Run. Needs Android Studio Koala or newer, JDK 17 (bundled).
 
+## What changed in 2.29
+
+- **Put verses in any order.** In a folder, press and hold a verse until it lifts, then drag it up or down and let go. The other verses slide out of the way, and the list scrolls by itself when you hold near the top or bottom, so you can cross even a very long verse. Pinned verses stay above the rest.
+- Your folders keep the order they had; new verses still go to the top. Backups now include the order.
+
 ## What changed in 2.28
 
 - **The Spiral Dial is in Layout**, in place of the Off / Upright / Inverted / Reflection buttons. A **Fibonacci spiral** switch shows or hides the spiral, and the dial below it turns and mirrors it. Pressing and holding the share menu's top bar still brings the dial up too.

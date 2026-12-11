@@ -25,6 +25,7 @@ import com.versesaver.app.ui.theme.VerseSaverTheme
 import java.io.File
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertTrue
+import kotlinx.coroutines.flow.first
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -211,6 +212,93 @@ class ScreensTest {
         val rim = android.graphics.Color.rgb(0x2F, 0x4A, 0x3A)
         val ys = (1090 until 1590).filter { y -> b.getPixel(400, y) == rim }
         return (ys.first() + ys.last()) / 2f
+    }
+
+    /** A short verse dragged past one taller than the screen, down and back up, by holding the finger near the edge. */
+    @Test fun dragPastATallVerse() {
+        val app = RuntimeEnvironment.getApplication()
+        val db = com.versesaver.app.data.AppDatabase.get(app)
+        val long = (1..60).joinToString(" ") { "and the word of the Lord came again," }
+        val folder = kotlinx.coroutines.runBlocking {
+            val r = com.versesaver.app.data.VerseRepository(db.dao())
+            val f = r.addFolder("Tall test")
+            for (n in listOf("Short C", "Tall", "Short A")) r.addVerse(com.versesaver.app.data.Verse(folderId = f, reference = n, text = if (n == "Tall") long else "A short one."))
+            f
+        }
+        fun order() = kotlinx.coroutines.runBlocking { db.dao().observeVerses(folder).first().map { it.reference } }
+        assertTrue(order() == listOf("Short A", "Tall", "Short C"))
+        show("t_start", wait = 40) {
+            val vm: com.versesaver.app.ui.MainViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+            com.versesaver.app.ui.screens.FolderScreen(vm, folder, onBack = {}, onOpenVerse = {})
+        }
+        val v = shown!!.window.decorView
+        // Where a card's title is on screen, from what Compose says is shown.
+        fun yOf(text: String): Float {
+            fun find(w: View): androidx.compose.ui.platform.ViewRootForTest? = w as? androidx.compose.ui.platform.ViewRootForTest
+                ?: (w as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { find(g.getChildAt(it)) } }
+            fun all(n: androidx.compose.ui.semantics.SemanticsNode): List<androidx.compose.ui.semantics.SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
+            val node = all(find(v)!!.semanticsOwner.unmergedRootSemanticsNode).first { n ->
+                (n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.Text) { null })?.any { t -> t.text == text } == true
+            }
+            return node.boundsInWindow.center.y
+        }
+        val x = 400f
+        fun hold(from: Float, to: Float, name: String) {
+            val t = android.os.SystemClock.uptimeMillis()
+            fun send(a: Int, y: Float) = v.dispatchTouchEvent(android.view.MotionEvent.obtain(t, android.os.SystemClock.uptimeMillis(), a, x, y, 0))
+            send(android.view.MotionEvent.ACTION_DOWN, from)
+            settle(30)
+            for (i in 1..20) { send(android.view.MotionEvent.ACTION_MOVE, from + (to - from) * i / 20f); settle(1) }
+            shoot("${name}_moving", v)
+            settle(80) // finger held still near the edge: the list keeps scrolling
+            shoot("${name}_held", v)
+            send(android.view.MotionEvent.ACTION_UP, to)
+            settle(30)
+            shoot("${name}_after", v)
+        }
+        hold(yOf("Short A"), 1640f, "t_down")
+        assertTrue("down: ${order()}", order().indexOf("Short A") > order().indexOf("Tall"))
+        hold(yOf("Short A"), 200f, "t_up")
+        assertTrue("up: ${order()}", order().first() == "Short A")
+    }
+
+    /** Hold the top verse, drag it below the next one, let go: the folder keeps the new order. A quick tap still opens a verse. */
+    @Test fun dragAVerse() {
+        val app = RuntimeEnvironment.getApplication()
+        val db = com.versesaver.app.data.AppDatabase.get(app)
+        val folder = kotlinx.coroutines.runBlocking {
+            val r = com.versesaver.app.data.VerseRepository(db.dao())
+            val f = r.addFolder("Order test")
+            for (n in listOf("Psalm 23:1", "John 3:16", "Romans 8:28")) r.addVerse(com.versesaver.app.data.Verse(folderId = f, reference = n, text = "Text of $n, long enough to fill a line or two on the card."))
+            f
+        }
+        fun order() = kotlinx.coroutines.runBlocking { db.dao().observeVerses(folder).first().map { it.reference } }
+        assertTrue(order() == listOf("Romans 8:28", "John 3:16", "Psalm 23:1"))
+        var opened = 0L
+        show("o_start", wait = 40) {
+            val vm: com.versesaver.app.ui.MainViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+            com.versesaver.app.ui.screens.FolderScreen(vm, folder, onBack = {}, onOpenVerse = { opened = it })
+        }
+        val v = shown!!.window.decorView
+        val first = shoot("o_before", v)
+        // The cards: the first starts below the top bar.
+        val x = 400f
+        val y0 = 300f
+        val t = android.os.SystemClock.uptimeMillis()
+        fun send(a: Int, y: Float) = v.dispatchTouchEvent(android.view.MotionEvent.obtain(t, android.os.SystemClock.uptimeMillis(), a, x, y, 0))
+        send(android.view.MotionEvent.ACTION_DOWN, y0)
+        settle(30) // held
+        for (i in 1..12) { send(android.view.MotionEvent.ACTION_MOVE, y0 + i * 12f); settle(1) }
+        shoot("o_gliding", v)
+        for (i in 13..30) { send(android.view.MotionEvent.ACTION_MOVE, y0 + i * 12f); settle(1) }
+        shoot("o_dragging", v)
+        send(android.view.MotionEvent.ACTION_UP, y0 + 360f)
+        settle(30)
+        shoot("o_after", v)
+        assertTrue("order is ${order()}", order().first() != "Romans 8:28" && order().size == 3)
+        assertTrue("a held verse doesn't open", opened == 0L)
+        tap(v, x, y0); settle(10)
+        assertTrue("a tap opens it", opened != 0L)
     }
 
     @Test @Config(qualifiers = "w860dp-h400dp-land-xhdpi") fun shareSideways() = show("u_share_wide", dialog = true, wait = 60) { ShareVerseSheet(verse, onDismiss = {}) }

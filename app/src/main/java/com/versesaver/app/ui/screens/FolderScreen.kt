@@ -24,6 +24,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import com.versesaver.app.ui.components.reorderable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.versesaver.app.data.Folder
 import com.versesaver.app.data.Verse
@@ -36,7 +39,7 @@ import com.versesaver.app.share.ShareVerse
 import com.versesaver.app.data.MEMORIZED_DAYS
 import com.versesaver.app.ui.components.VerseEditorDialog
 
-/** Folder screen: list of verse cards + "+" button to add a verse. */
+/** Folder screen: list of verse cards + "+" button to add a verse. Press and hold a verse to move it. */
 @Composable
 fun FolderScreen(
     vm: MainViewModel,
@@ -54,6 +57,13 @@ fun FolderScreen(
     var sharing by remember { mutableStateOf<Verse?>(null) }
     val memoryList by vm.memory.collectAsStateWithLifecycle()
     val memory = memoryList.associateBy { it.verseId }
+    // Moving verses: pinned ones stay together above the rest.
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val pinnedNow by androidx.compose.runtime.rememberUpdatedState(verses.orEmpty().associate { it.id to it.pinned })
+    val reorder = com.versesaver.app.ui.components.rememberReorder<Long>(listState) { a, b -> pinnedNow[a] == pinnedNow[b] }
+    // The dragged order shows until the saved order comes back the same.
+    val saved = verses?.map { it.id }
+    androidx.compose.runtime.LaunchedEffect(saved) { if (reorder.dragging == null && reorder.working == saved) reorder.working = null }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -79,7 +89,7 @@ fun FolderScreen(
             ) { Icon(Icons.Default.Add, contentDescription = "Add verse") }
         }
     ) { padding ->
-        val list = verses
+        val list = verses?.let { all -> reorder.working?.let { order -> val byId = all.associateBy { it.id }; order.mapNotNull { byId[it] } + all.filter { it.id !in order } } ?: all }
         Box(Modifier.padding(padding).padding(horizontal = 20.dp)) {
             when {
                 list == null -> Box(Modifier.fillMaxSize())
@@ -90,12 +100,32 @@ fun FolderScreen(
                     verse = com.versesaver.app.ui.components.EmptyVerses.saved
                 )
                 else -> LazyColumn(
+                    state = listState,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(top = 16.dp, bottom = 96.dp)
                 ) {
-                    items(list) { verse ->
-                        androidx.compose.runtime.key(verse.id) {
+                    items(list, key = { it.id }) { verse ->
+                        val moving = reorder.dragging == verse.id
+                        androidx.compose.foundation.layout.Box(
+                            (if (moving) Modifier else Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null))
+                                .then(
+                                    Modifier.reorderable(reorder, verse.id, order = { list.map { it.id } }) { order -> vm.reorderVerses(order) }
+                                )
+                                .semantics {
+                                    val i = list.indexOfFirst { it.id == verse.id }
+                                    fun moveTo(j: Int): Boolean {
+                                        if (j !in list.indices || list[j].pinned != verse.pinned) return false
+                                        val order = list.map { it.id }.toMutableList().apply { add(j, removeAt(i)) }
+                                        reorder.working = order; vm.reorderVerses(order); return true
+                                    }
+                                    customActions = listOf(
+                                        androidx.compose.ui.semantics.CustomAccessibilityAction("Move up") { moveTo(i - 1) },
+                                        androidx.compose.ui.semantics.CustomAccessibilityAction("Move down") { moveTo(i + 1) }
+                                    )
+                                }
+                        ) {
                         com.versesaver.app.ui.components.SwipeRow(
+
                             pinned = verse.pinned,
                             onTogglePin = { vm.setVersePinned(verse.id, !verse.pinned) },
                             onDelete = { vm.deleteVerse(verse.id) }

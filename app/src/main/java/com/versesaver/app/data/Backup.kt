@@ -42,7 +42,7 @@ object Backup {
         o.put("folders", JSONArray(x.allFolders().map { JSONObject().put("id", it.id).put("name", it.name).put("pinned", it.pinned) }))
         o.put("verses", JSONArray(x.allVerses().map {
             JSONObject().put("id", it.id).put("folderId", it.folderId).put("reference", it.reference).put("text", it.text)
-                .put("note", it.note).put("translation", it.translation).put("createdAt", it.createdAt).put("pinned", it.pinned)
+                .put("note", it.note).put("translation", it.translation).put("createdAt", it.createdAt).put("pinned", it.pinned).put("position", it.position)
         }))
         o.put("sermonCategories", JSONArray(x.allSermonCategories().map { JSONObject().put("id", it.id).put("name", it.name).put("pinned", it.pinned) }))
         o.put("sermonNotes", JSONArray(x.allSermonNotes().map {
@@ -121,7 +121,7 @@ object Backup {
                 folders = list("folders") { Folder(it.getLong("id"), it.getString("name"), it.optBoolean("pinned")) },
                 verses = list("verses") {
                     Verse(it.getLong("id"), it.getLong("folderId"), it.getString("reference"), it.getString("text"),
-                        it.optString("note"), it.optString("translation"), it.optLong("createdAt", System.currentTimeMillis()), it.optBoolean("pinned"))
+                        it.optString("note"), it.optString("translation"), it.optLong("createdAt", System.currentTimeMillis()), it.optBoolean("pinned"), it.optInt("position"))
                 },
                 sermonCategories = list("sermonCategories") { SermonCategory(it.getLong("id"), it.getString("name"), it.optBoolean("pinned")) },
                 notes = list("sermonNotes") {

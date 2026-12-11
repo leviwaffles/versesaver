@@ -15,9 +15,10 @@ class VerseRepository(private val dao: VerseSaverDao) {
     suspend fun setFolderPinned(id: Long, pinned: Boolean) = dao.setFolderPinned(id, pinned)
     suspend fun deleteFolder(id: Long) = dao.deleteFolder(id)
 
-    suspend fun addVerse(verse: Verse) = dao.insertVerse(verse)
+    suspend fun addVerse(verse: Verse) = dao.insertVerse(verse.copy(position = dao.topPosition(verse.folderId)))
     suspend fun updateVerse(verse: Verse) = dao.updateVerse(verse)
     suspend fun deleteVerse(id: Long) = dao.deleteVerse(id)
     suspend fun setVersePinned(id: Long, pinned: Boolean) = dao.setVersePinned(id, pinned)
     suspend fun moveVerse(id: Long, folderId: Long) = dao.moveVerse(id, folderId)
+    suspend fun reorder(ids: List<Long>) = dao.reorder(ids)
 }

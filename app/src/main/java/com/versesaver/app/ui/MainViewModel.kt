@@ -210,4 +210,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun setVersePinned(id: Long, pinned: Boolean) = viewModelScope.launch { repo.setVersePinned(id, pinned) }
     fun moveVerse(id: Long, folderId: Long) = viewModelScope.launch { repo.moveVerse(id, folderId) }
+    /** A folder's verses in the order dragged, top to bottom. */
+    fun reorderVerses(ids: List<Long>) = viewModelScope.launch { repo.reorder(ids) }
 }

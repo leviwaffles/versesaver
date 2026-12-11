@@ -14,8 +14,8 @@ android {
         applicationId = "com.versesaver.app"
         minSdk = 26 // adaptive launcher icon requires API 26+
         targetSdk = 34
-        versionCode = 30
-        versionName = "2.28"
+        versionCode = 31
+        versionName = "2.29"
     }
 
     // Signing: every app's key lives in ~/.android/keys/ on this PC. VerseSaver.properties there names

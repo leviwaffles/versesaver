@@ -30,7 +30,7 @@ interface VerseSaverDao {
     fun observeVerseCount(): Flow<Int>
 
     // ----- Verses -----
-    @Query("SELECT * FROM verses WHERE folderId = :folderId ORDER BY pinned DESC, createdAt DESC")
+    @Query("SELECT * FROM verses WHERE folderId = :folderId ORDER BY pinned DESC, position, createdAt DESC")
     fun observeVerses(folderId: Long): Flow<List<Verse>>
 
     @Query("SELECT * FROM verses ORDER BY id")
@@ -51,5 +51,16 @@ interface VerseSaverDao {
     @Update suspend fun updateVerse(verse: Verse)
     @Query("DELETE FROM verses WHERE id = :id") suspend fun deleteVerse(id: Long)
     @Query("UPDATE verses SET pinned = :pinned WHERE id = :id") suspend fun setVersePinned(id: Long, pinned: Boolean)
-    @Query("UPDATE verses SET folderId = :folderId WHERE id = :id") suspend fun moveVerse(id: Long, folderId: Long)
+    @Query("UPDATE verses SET folderId = :folderId, position = (SELECT COALESCE(MIN(position), 0) - 1 FROM verses WHERE folderId = :folderId) WHERE id = :id")
+    suspend fun moveVerse(id: Long, folderId: Long)
+
+    /** A place above every verse in the folder, for a new one. */
+    @Query("SELECT COALESCE(MIN(position), 0) - 1 FROM verses WHERE folderId = :folderId") suspend fun topPosition(folderId: Long): Int
+
+    @Query("UPDATE verses SET position = :position WHERE id = :id") suspend fun setPosition(id: Long, position: Int)
+
+    /** Saves a folder's order: [ids] from top to bottom. */
+    @androidx.room.Transaction
+    suspend fun reorder(ids: List<Long>) { ids.forEachIndexed { i, id -> setPosition(id, i) } }
+
 }
